@@ -1,1057 +1,364 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>PaperGym: Rubric-Centered Evolution for Research-Plan Generation</title>
-<meta name="description" content="PaperGym is a low-leakage benchmark for research-plan generation that pairs a data-generation pipeline with two-stage rubric-based training (OPSD + GRPO).">
+<meta name="description" content="PaperGym turns every research paper into a training environment for research-plan generation: a low-leakage question plus a rubric critic, used twice, first for rubric-conditioned self-distillation (OPSD), then as the GRPO reward.">
 <meta property="og:title" content="PaperGym: Rubric-Centered Evolution for Research-Plan Generation">
-<meta property="og:description" content="A low-leakage corpus and two-stage rubric-based training for research-plan generation.">
-<meta property="og:type" content="article">
-<meta property="og:url" content="https://zju-real.github.io/PaperGym/">
-<meta property="og:image" content="https://zju-real.github.io/PaperGym/images/framework.png">
-<meta name="twitter:card" content="summary_large_image">
-<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0' stop-color='%231f6ed8'/%3E%3Cstop offset='1' stop-color='%231556ab'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='64' height='64' rx='16' fill='url(%23g)'/%3E%3Cpath d='M24 14h16M28 14v9l-10.5 16.5A5 5 0 0 0 21.9 47h20.2a5 5 0 0 0 4.4-7.5L36 23v-9' fill='none' stroke='%23fff' stroke-width='3.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3Cpath d='M25 32h14M28 38h8M30 44h4' fill='none' stroke='%23fff' stroke-width='3' stroke-linecap='round'/%3E%3C/svg%3E">
-<style>
-  :root {
-    --text: #232323;
-    --muted: #666666;
-    --line: #e3e7e6;
-    --accent: #1f6ed8;
-    --accent-dark: #1556ab;
-    --tint: #f2f7fd;
-    --tint-line: rgba(31, 110, 216, 0.18);
-    --shadow: 0 18px 46px rgba(18, 52, 105, 0.08);
-    --shadow-soft: 0 12px 30px rgba(18, 52, 105, 0.05);
-    --sans: "Google Sans", "Noto Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, "PingFang SC", "Microsoft YaHei", sans-serif;
-    --serif: "Castoro", Georgia, "Times New Roman", "Noto Serif SC", "Songti SC", serif;
-  }
-
-  * { box-sizing: border-box; }
-  html { scroll-behavior: smooth; }
-
-  body {
-    margin: 0;
-    color: var(--text);
-    background: #ffffff;
-    font-family: var(--sans);
-    line-height: 1.65;
-    overflow-x: hidden;
-  }
-
-  a { color: var(--accent); text-decoration: none; }
-  a:hover { color: var(--accent-dark); }
-  img { display: block; max-width: 100%; }
-
-  .container { width: min(1000px, calc(100% - 40px)); margin: 0 auto; }
-  .container.narrow { width: min(850px, calc(100% - 40px)); }
-  .center { text-align: center; }
-
-  /* ---------------- Hero ---------------- */
-  .hero {
-    position: relative;
-    overflow: hidden;
-    padding: 64px 0 30px;
-    background: #ffffff;
-  }
-  .hero .container { position: relative; z-index: 1; }
-
-  .hero-logo {
-    width: auto;
-    max-width: min(120px, 60vw);
-    margin: 0 auto 18px;
-    animation: heroLift 720ms ease both;
-  }
-
-  h1, h2 {
-    font-family: var(--serif);
-    font-weight: 700;
-    line-height: 1.14;
-    letter-spacing: 0;
-  }
-
-  h1 {
-    margin: 0;
-    font-size: 46px;
-    animation: heroLift 780ms ease 90ms both;
-  }
-
-  h2 {
-    margin: 0 0 24px;
-    text-align: center;
-    font-size: 34px;
-  }
-
-  .subtitle {
-    margin: 10px auto 22px;
-    color: #333333;
-    font-size: 23px;
-    line-height: 1.4;
-    animation: heroLift 820ms ease 150ms both;
-  }
-
-  .g-mark {
-    text-decoration-line: underline;
-    text-decoration-color: var(--accent);
-    text-decoration-thickness: 0.1em;
-    text-underline-offset: 0.14em;
-  }
-
-  .authors {
-    max-width: 920px;
-    margin: 0 auto;
-    color: #333333;
-    font-size: 18px;
-    line-height: 1.6;
-    animation: heroLift 860ms ease 220ms both;
-  }
-
-  .affiliations { margin: 10px 0 0; color: #555555; font-size: 17px; }
-  .note { margin: 4px 0 0; color: #777777; font-size: 14px; }
-  .venue { margin: 12px 0 0; color: #777777; font-size: 15px; letter-spacing: 0.06em; }
-
-  .links {
-    display: flex;
-    flex-wrap: wrap;
-    justify-content: center;
-    gap: 12px;
-    margin-top: 28px;
-    animation: heroLift 900ms ease 300ms both;
-  }
-
-  .button {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    gap: 9px;
-    min-height: 42px;
-    padding: 0 18px 0 13px;
-    border: 1px solid rgba(255, 255, 255, 0.14);
-    border-radius: 999px;
-    background: linear-gradient(180deg, rgba(48, 48, 48, 0.98), rgba(31, 31, 31, 0.98));
-    color: #ffffff;
-    font-size: 15px;
-    font-weight: 700;
-    line-height: 1;
-    box-shadow: 0 10px 22px rgba(0, 0, 0, 0.12), inset 0 1px 0 rgba(255, 255, 255, 0.12);
-    transition: background 180ms ease, border-color 180ms ease, box-shadow 180ms ease, transform 180ms ease;
-  }
-  .button:hover {
-    border-color: rgba(31, 110, 216, 0.32);
-    background: linear-gradient(180deg, rgba(31, 110, 216, 0.98), rgba(21, 86, 171, 0.98));
-    color: #ffffff;
-    box-shadow: 0 13px 26px rgba(21, 86, 171, 0.2), inset 0 1px 0 rgba(255, 255, 255, 0.14);
-    transform: translateY(-2px);
-  }
-  .button-icon {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    min-width: 34px;
-    height: 24px;
-    padding: 0 7px;
-    border-radius: 999px;
-    background: rgba(255, 255, 255, 0.13);
-    color: rgba(255, 255, 255, 0.92);
-    font-size: 11px;
-    font-weight: 800;
-    line-height: 1;
-  }
-  .button-icon-hf { font-size: 17px; }
-
-  /* ---------------- Sections ---------------- */
-  .section {
-    position: relative;
-    padding: 60px 0;
-  }
-  .section.tint { background: var(--tint); border-top: 1px solid var(--tint-line); }
-  .section.compact { padding-top: 20px; }
-
-  .section-lead {
-    margin: 0 auto 34px;
-    max-width: 780px;
-    color: #4a4a4a;
-    font-size: 17px;
-    text-align: center;
-  }
-
-  /* figure blocks */
-  .figure-block { margin: 0 auto 26px; text-align: center; }
-  .figure-block img {
-    width: min(860px, 100%);
-    margin: 0 auto;
-    padding: 10px;
-    border: 1px solid rgba(31, 110, 216, 0.18);
-    border-radius: 12px;
-    background: rgba(255, 255, 255, 0.82);
-    box-shadow: var(--shadow-soft);
-    transition: border-color 180ms ease, box-shadow 180ms ease, filter 180ms ease, transform 180ms ease;
-  }
-  .figure-block img:hover {
-    border-color: rgba(31, 110, 216, 0.3);
-    box-shadow: var(--shadow);
-    filter: saturate(1.03);
-    transform: translateY(-2px);
-  }
-  .figure-block.wide img { width: min(980px, 100%); }
-
-  .caption {
-    max-width: 820px;
-    margin: 14px auto 0;
-    color: var(--muted);
-    font-size: 15px;
-    line-height: 1.55;
-    text-align: center;
-  }
-
-  .content { color: #222222; font-size: 17px; text-align: justify; }
-  .content p { margin: 0 0 16px; }
-
-  /* ---------------- Highlights ---------------- */
-  .highlights { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 18px; }
-
-  .highlight-card {
-    min-height: 168px;
-    padding: 26px 20px;
-    border: 1px solid var(--line);
-    border-radius: 12px;
-    background: rgba(255, 255, 255, 0.9);
-    box-shadow: var(--shadow-soft);
-    text-align: center;
-    transition: border-color 180ms ease, box-shadow 180ms ease, transform 180ms ease;
-  }
-  .highlight-card:hover {
-    border-color: rgba(31, 110, 216, 0.26);
-    box-shadow: var(--shadow);
-    transform: translateY(-3px);
-  }
-  .highlight-number {
-    margin-bottom: 10px;
-    color: var(--accent-dark);
-    font-family: var(--serif);
-    font-size: 40px;
-    font-weight: 700;
-    line-height: 1.05;
-  }
-  .highlight-text { color: #4a4a4a; font-size: 15px; line-height: 1.5; }
-
-  /* ---------------- Numbered method steps ---------------- */
-  .method-steps ol {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 14px;
-    margin: 0;
-    padding: 0;
-    counter-reset: method-step;
-  }
-  .method-steps li {
-    position: relative;
-    min-height: 136px;
-    margin: 0;
-    padding: 22px 20px 22px 66px;
-    border: 1px solid #dde6f2;
-    border-radius: 10px;
-    background: rgba(255, 255, 255, 0.85);
-    color: #4d5552;
-    font-size: 15px;
-    line-height: 1.55;
-    list-style: none;
-    text-align: left;
-    counter-increment: method-step;
-    transition: border-color 180ms ease, box-shadow 180ms ease, transform 180ms ease;
-  }
-  .method-steps li:hover {
-    border-color: rgba(31, 110, 216, 0.28);
-    box-shadow: var(--shadow-soft);
-    transform: translateY(-2px);
-  }
-  .method-steps li::before {
-    position: absolute;
-    top: 22px;
-    left: 20px;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    width: 32px;
-    height: 32px;
-    border-radius: 50%;
-    background: var(--accent);
-    color: #ffffff;
-    content: counter(method-step);
-    font-size: 14px;
-    font-weight: 700;
-    line-height: 1;
-  }
-  .method-steps strong {
-    display: block;
-    margin-bottom: 5px;
-    color: #202725;
-    font-size: 16px;
-    font-weight: 700;
-    line-height: 1.4;
-  }
-  .method-steps strong b { color: var(--accent-dark); }
-
-  /* ---------------- Training stage cards ---------------- */
-  .stages { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; margin-top: 6px; }
-  .stage {
-    border: 1px solid var(--line);
-    border-radius: 12px;
-    background: rgba(255, 255, 255, 0.9);
-    box-shadow: var(--shadow-soft);
-    padding: 26px 26px 22px;
-  }
-  .stage h3 {
-    margin: 0 0 6px;
-    font-family: var(--serif);
-    font-size: 21px;
-    font-weight: 700;
-    color: #202725;
-  }
-  .stage .stag {
-    display: inline-block;
-    margin-bottom: 12px;
-    padding: 3px 12px;
-    border-radius: 999px;
-    background: rgba(31, 110, 216, 0.1);
-    color: var(--accent-dark);
-    font-size: 12px;
-    font-weight: 700;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
-  }
-  .stage p { margin: 0 0 12px; color: #4a4a4a; font-size: 15px; line-height: 1.6; }
-  .stage .eq {
-    margin: 12px 0;
-    padding: 14px 16px;
-    border: 1px solid var(--line);
-    border-radius: 9px;
-    background: #f4f8fd;
-    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
-    font-size: 13.5px;
-    text-align: center;
-    color: #202725;
-    overflow-x: auto;
-    white-space: nowrap;
-  }
-  .stage .eq-note { font-size: 13px; color: var(--muted); line-height: 1.55; margin-top: 10px; }
-
-  .impl {
-    margin-top: 20px;
-    padding: 16px 20px;
-    border: 1px dashed rgba(31, 110, 216, 0.35);
-    border-radius: 10px;
-    background: rgba(255, 255, 255, 0.6);
-    color: #4d5552;
-    font-size: 14px;
-    line-height: 1.6;
-  }
-  .impl b { color: #202725; }
-
-  /* ---------------- Dataset / info boxes ---------------- */
-  .info-box {
-    margin: 18px 0 0;
-    padding: 18px 22px;
-    border: 1px solid rgba(31, 110, 216, 0.16);
-    border-left: 4px solid var(--accent);
-    border-radius: 10px;
-    background: rgba(255, 255, 255, 0.82);
-    color: #4a4a4a;
-    font-size: 15px;
-    line-height: 1.6;
-  }
-  .info-box b { color: #202725; }
-
-  /* ---------------- Tables ---------------- */
-  .table-card {
-    border: 1px solid var(--line);
-    border-radius: 12px;
-    background: #ffffff;
-    box-shadow: var(--shadow-soft);
-    overflow-x: auto;
-  }
-  .table-card.narrow { max-width: 640px; margin: 0 auto; }
-  table.data { border-collapse: collapse; width: 100%; font-size: 0.87rem; min-width: 760px; }
-  .table-card.narrow table.data { min-width: 0; }
-  table.data th, table.data td { padding: 9px 12px; text-align: center; border-bottom: 1px solid var(--line); }
-  table.data thead th {
-    background: #eef4fb;
-    font-size: 0.76rem;
-    font-weight: 700;
-    letter-spacing: 0.05em;
-    text-transform: uppercase;
-    color: #4d5552;
-  }
-  table.data td:first-child { text-align: left; font-weight: 600; color: #202725; }
-  table.data tbody tr:hover td { background: #f7fbfe; }
-  table.data tr.group td {
-    background: #eef4fb;
-    font-size: 0.74rem;
-    font-weight: 700;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
-    color: var(--muted);
-  }
-  table.data tr.group td:first-child { font-weight: 700; }
-  table.data .best { color: var(--accent-dark); font-weight: 800; }
-  table.data tr.pipeline td { background: rgba(31, 110, 216, 0.07); }
-  table.data tr.pipeline td:first-child { font-weight: 700; }
-  table.data tbody tr:last-child td { border-bottom: none; }
-  .table-note { margin-top: 12px; color: var(--muted); font-size: 13.5px; line-height: 1.55; text-align: center; }
-
-  /* ---------------- Win-rate carousel ---------------- */
-  .carousel-block { margin-top: 8px; }
-  .analysis-carousel {
-    position: relative;
-    width: min(880px, 100%);
-    margin: 0 auto;
-    padding: 0 58px;
-  }
-  .carousel-viewport { overflow: hidden; }
-  .carousel-track { display: flex; transform: translateX(0); transition: transform 420ms cubic-bezier(0.22, 1, 0.36, 1); will-change: transform; }
-  .carousel-slide {
-    flex: 0 0 100%;
-    margin: 0;
-    opacity: 0.35;
-    text-align: center;
-    transform: scale(0.985);
-    transition: opacity 260ms ease, transform 420ms cubic-bezier(0.22, 1, 0.36, 1);
-  }
-  .carousel-slide.is-active { opacity: 1; transform: scale(1); }
-  .carousel-slide img {
-    width: min(560px, 88%);
-    margin: 0 auto;
-    padding: 8px;
-    border: 1px solid rgba(31, 110, 216, 0.18);
-    border-radius: 12px;
-    background: rgba(255, 255, 255, 0.85);
-    box-shadow: var(--shadow-soft);
-  }
-  .carousel-slide .caption { max-width: 640px; }
-
-  .carousel-control {
-    position: absolute;
-    top: 44%;
-    z-index: 2;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    width: 42px;
-    height: 42px;
-    padding: 0;
-    border: 1px solid var(--line);
-    border-radius: 50%;
-    background: #ffffff;
-    color: var(--accent-dark);
-    cursor: pointer;
-    font-size: 34px;
-    line-height: 1;
-    box-shadow: 0 8px 22px rgba(0, 0, 0, 0.08);
-    transition: background 180ms ease, border-color 180ms ease, color 180ms ease, transform 180ms ease;
-  }
-  .carousel-control:hover, .carousel-control:focus-visible {
-    border-color: var(--accent);
-    color: #ffffff;
-    background: var(--accent-dark);
-    outline: none;
-    transform: translateY(-1px);
-  }
-  .carousel-control-prev { left: 0; }
-  .carousel-control-next { right: 0; }
-
-  .carousel-dots { display: flex; justify-content: center; gap: 9px; margin-top: 18px; }
-  .carousel-dot {
-    width: 10px;
-    height: 10px;
-    padding: 0;
-    border: 1px solid var(--accent);
-    border-radius: 50%;
-    background: #ffffff;
-    cursor: pointer;
-    transition: background 180ms ease, transform 180ms ease;
-  }
-  .carousel-dot.is-active { background: var(--accent); transform: scale(1.12); }
-
-  .legend {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 20px;
-    justify-content: center;
-    margin-top: 20px;
-    font-size: 14px;
-    color: var(--muted);
-  }
-  .legend .sw {
-    display: inline-block;
-    width: 13px;
-    height: 13px;
-    border-radius: 4px;
-    margin-right: 7px;
-    vertical-align: -1px;
-  }
-  .sw.y { background: #d9a441; }
-  .sw.t { background: #7fc4bc; }
-  .sw.b { background: #5b6b8a; }
-
-  /* ---------------- BibTeX ---------------- */
-  .bib {
-    position: relative;
-    max-width: 860px;
-    margin: 0 auto;
-  }
-  .bib pre {
-    margin: 0;
-    padding: 22px 24px;
-    border: 1px solid var(--line);
-    border-radius: 10px;
-    background: #f3f6fb;
-    color: #222222;
-    font-size: 13.5px;
-    line-height: 1.6;
-    overflow-x: auto;
-    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.85);
-  }
-  code {
-    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
-  }
-  .copy-btn {
-    position: absolute;
-    top: 12px;
-    right: 12px;
-    z-index: 2;
-    padding: 5px 14px;
-    border: 1px solid var(--line);
-    border-radius: 999px;
-    background: #ffffff;
-    color: #444444;
-    font-size: 12px;
-    font-weight: 700;
-    cursor: pointer;
-    box-shadow: 0 4px 12px rgba(18, 52, 105, 0.08);
-    transition: border-color 180ms ease, color 180ms ease, transform 180ms ease;
-  }
-  .copy-btn:hover { border-color: var(--accent); color: var(--accent-dark); transform: translateY(-1px); }
-
-  /* ---------------- Footer ---------------- */
-  .footer {
-    padding: 36px 0;
-    background: linear-gradient(180deg, rgba(247, 249, 251, 0.96), rgba(239, 244, 250, 0.96));
-    border-top: 1px solid var(--line);
-  }
-  .footer p { margin: 0; color: var(--muted); font-size: 14px; }
-  .footer .anchors { display: flex; flex-wrap: wrap; gap: 6px 18px; justify-content: center; margin-bottom: 14px; }
-  .footer .anchors a { color: var(--muted); font-size: 13.5px; }
-  .footer .anchors a:hover { color: var(--accent); }
-
-  /* ---------------- Reveal on scroll ---------------- */
-  .reveal-ready .reveal-item {
-    opacity: 0;
-    transform: translateY(18px);
-    transition: opacity 620ms ease, transform 620ms cubic-bezier(0.22, 1, 0.36, 1);
-  }
-  .reveal-ready .reveal-item.is-visible {
-    opacity: 1;
-    transform: translateY(0);
-  }
-  .reveal-ready .reveal-item.is-visible img { animation: imageSettle 640ms cubic-bezier(0.22, 1, 0.36, 1) both; }
-
-  @keyframes heroLift {
-    from { opacity: 0; transform: translateY(14px); }
-    to { opacity: 1; transform: translateY(0); }
-  }
-  @keyframes imageSettle {
-    from { opacity: 0.82; filter: saturate(0.94); transform: translateY(8px) scale(0.992); }
-    to { opacity: 1; filter: saturate(1); transform: translateY(0) scale(1); }
-  }
-
-  @media (prefers-reduced-motion: reduce) {
-    *, *::before, *::after {
-      animation-duration: 0.01ms !important;
-      animation-iteration-count: 1 !important;
-      scroll-behavior: auto !important;
-      transition-duration: 0.01ms !important;
-    }
-    .carousel-track, .carousel-slide { transition: none; }
-    .reveal-ready .reveal-item { opacity: 1; transform: none; }
-  }
-
-  @media (max-width: 860px) {
-    .highlights { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-    .stages { grid-template-columns: 1fr; }
-  }
-
-  @media (max-width: 760px) {
-    .container, .container.narrow { width: min(100% - 28px, 1000px); }
-    .hero { padding-top: 40px; }
-    .hero-logo { max-width: 84px; }
-    h1 { font-size: 34px; }
-    h2 { font-size: 28px; }
-    .subtitle { font-size: 19px; }
-    .authors, .affiliations { font-size: 15px; }
-    .section { padding: 44px 0; }
-    .highlights { grid-template-columns: 1fr; }
-    .highlight-card { min-height: auto; }
-    .method-steps ol { grid-template-columns: 1fr; }
-    .method-steps li { min-height: auto; }
-    .content { font-size: 16px; text-align: left; }
-    .analysis-carousel { padding: 0 40px; }
-    .carousel-control { width: 34px; height: 34px; font-size: 28px; }
-    .carousel-slide img { width: 100%; }
-    .figure-block img { width: 100%; }
-  }
-</style>
+<meta property="og:description" content="Every paper becomes an environment: a question from goal + background, a rubric from method + experiments. 3.7% criterion leakage; +5.6 / +5.0 / +4.8 five-benchmark gains on Qwen3-1.7B / 4B / 8B.">
+<meta property="og:image" content="https://zjureal.com/PaperGym/assets/hero.jpg">
+<link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@500;600;700&family=Public+Sans:ital,wght@0,400;0,500;0,600;1,400&family=DM+Mono:wght@400;500&family=Source+Sans+Pro:wght@700&display=swap">
+<link rel="stylesheet" href="pg.css?v=20261205g">
 </head>
 <body>
 
-<header class="hero" id="top">
-  <div class="container center">
-    <img class="hero-logo" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0' stop-color='%231f6ed8'/%3E%3Cstop offset='1' stop-color='%231556ab'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='64' height='64' rx='16' fill='url(%23g)'/%3E%3Cpath d='M24 14h16M28 14v9l-10.5 16.5A5 5 0 0 0 21.9 47h20.2a5 5 0 0 0 4.4-7.5L36 23v-9' fill='none' stroke='%23fff' stroke-width='3.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3Cpath d='M25 32h14M28 38h8M30 44h4' fill='none' stroke='%23fff' stroke-width='3' stroke-linecap='round'/%3E%3C/svg%3E" alt="PaperGym logo">
-
-    <h1>PaperGym</h1>
-    <p class="subtitle">Rubric-Centered <span class="g-mark">Evolution</span> for
-      <span class="g-mark">Research-Plan Generation</span></p>
-
-    <p class="authors">
-      Yuhan Wang · Zhengxi Lu · Yuchen Yan · Kaitao Song · Wenqi Zhang · Weiming Lu · Jun Xiao · Yueting Zhuang · Yongliang Shen
-    </p>
-    <p class="venue">Preprint · 2026 · arXiv:2608.31119</p>
-
-    <div class="links">
-      <!-- ==================== LINKS ====================
-           Paper    -> arXiv
-           HF Paper -> Hugging Face Papers
-           Code     -> GitHub repository for the project source code
-           Model    -> Hugging Face model card
-           Data     -> Hugging Face dataset card
-      =============================================================== -->
-      <a class="button" href="https://arxiv.org/abs/2608.31119" target="_blank" rel="noopener noreferrer" title="Paper on arXiv">
-        <span class="button-icon" aria-hidden="true">📄</span>
-        <span>Paper</span>
-      </a>
-      <a class="button" href="https://huggingface.co/papers/2608.31119" target="_blank" rel="noopener noreferrer" title="Paper on Hugging Face Papers">
-        <span class="button-icon button-icon-hf" aria-hidden="true">🤗</span>
-        <span>HF Paper</span>
-      </a>
-      <a class="button" href="https://github.com/ZJU-REAL/PaperGym" target="_blank" rel="noopener noreferrer" title="Source code on GitHub">
-        <span class="button-icon" aria-hidden="true">&lt;/&gt;</span>
-        <span>Code</span>
-      </a>
-      <a class="button" href="https://huggingface.co/CabbageWyh/PaperGym-Model" target="_blank" rel="noopener noreferrer" title="Model on Hugging Face">
-        <span class="button-icon button-icon-hf" aria-hidden="true">🤗</span>
-        <span>Model</span>
-      </a>
-      <a class="button" href="https://huggingface.co/datasets/CabbageWyh/PaperGym-Data" target="_blank" rel="noopener noreferrer" title="Dataset on Hugging Face">
-        <span class="button-icon button-icon-hf" aria-hidden="true">🤗</span>
-        <span>Data</span>
-      </a>
-    </div>
+<header class="pg-top">
+  <div class="pg-top-in">
+    <a class="pg-top-mark" href="#top" aria-label="PaperGym, back to top"><img src="assets/title.svg?v=20261205g" alt="PaperGym" width="136" height="26"></a>
+    <nav class="pg-top-nav" aria-label="Sections">
+      <a href="#idea">Idea</a>
+      <a href="#method">Method</a>
+      <a href="#results">Results</a>
+      <a href="#start">Quick start</a>
+      <a href="#bibtex">BibTeX</a>
+    </nav>
+    <a class="pg-top-lab" href="https://zjureal.com" target="_blank" rel="noopener noreferrer"><img src="assets/logo-mark.svg" alt="" width="32" height="32"><span>REAL Lab</span></a>
   </div>
 </header>
 
-<main>
+<main id="top">
 
-  <section class="section tint abstract-section" id="abstract">
-    <div class="container narrow">
-      <h2>Abstract</h2>
-      <div class="content">
-        <p>
-          Rubric-as-reward training is a prevalent strategy for improving research-plan generation in LLMs,
-          but existing rubric-based datasets suffer from <strong>data contamination</strong>,
-          <strong>evaluation bias</strong>, and <strong>insufficient domain specialization</strong>. We propose
-          <strong>PaperGym</strong>, a low-leakage benchmark that turns each arXiv paper into a training
-          environment: a four-stage extraction pipeline decouples research questions from reference answers,
-          and dual-dimensional rubrics evaluate proposals along <em>methodological innovation</em> and
-          <em>experimental design</em>. The same rubrics are reused in a two-stage
-          <strong>rubric-centered</strong> scheme — rubric-conditioned <em>OPSD</em> followed by
-          <em>GRPO</em> with rubric-as-rewards.
-        </p>
-        <p>
-          PaperGym keeps criterion leakage at only <strong>3.7%</strong>. Models trained on it improve by
-          <strong>+5.6 / +5.0 / +4.8</strong> over their bases on Qwen3-1.7B / 4B / 8B, and the fine-tuned
-          <strong>Qwen3-8B reaches 73.48 on ResearchQA</strong>, surpassing the much larger Kimi K2.6 (73.19).
-        </p>
-      </div>
+  <!-- ============ HERO ============ -->
+  <section class="pg-hero pg-wrap" aria-labelledby="pg-title">
+    <h1 id="pg-title" class="pg-hero-title"><img src="assets/title.svg?v=20261205g" alt="PaperGym" width="362" height="69"></h1>
+    <p class="pg-hero-sub">Rubric-Centered Evolution for Research-Plan Generation</p>
+
+    <p class="pg-authors">
+      <span>Yuhan Wang<sup>1*</sup></span>
+      <span>Zhengxi Lu<sup>1*</sup></span>
+      <span>Yuchen Yan<sup>1</sup></span>
+      <span>Kaitao Song<sup>2</sup></span>
+      <span>Wenqi Zhang<sup>1</sup></span>
+      <span>Weiming Lu<sup>1</sup></span>
+      <span>Jun Xiao<sup>1</sup></span>
+      <span>Yueting Zhuang<sup>1</sup></span>
+      <span>Yongliang Shen<sup>1†</sup></span>
+    </p>
+    <p class="pg-affil"><sup>1</sup>Zhejiang University &nbsp;·&nbsp; <sup>2</sup>Apple</p>
+    <p class="pg-affil-note">* Equal contribution &nbsp;·&nbsp; † Corresponding author</p>
+
+    <div class="pg-btns">
+      <a class="pg-btn" href="https://arxiv.org/abs/2608.31119" target="_blank" rel="noopener noreferrer">
+        <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 2.5h7l3.5 3.5v11.5H5z M12 2.5V6h3.5 M7.5 10h5 M7.5 13h5"/></svg>Paper</a>
+      <a class="pg-btn" href="https://huggingface.co/papers/2608.31119" target="_blank" rel="noopener noreferrer">
+        <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3.5 4.5h6v12h-6z M10.5 4.5h6v12h-6z M5.5 8h2 M12.5 8h2 M5.5 11h2 M12.5 11h2"/></svg>HF Paper</a>
+      <a class="pg-btn" href="https://github.com/ZJU-REAL/PaperGym" target="_blank" rel="noopener noreferrer">
+        <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M7 6l-4 4 4 4 M13 6l4 4-4 4 M11.5 4l-3 12"/></svg>Code</a>
+      <a class="pg-btn" href="https://huggingface.co/CabbageWyh/PaperGym-Model" target="_blank" rel="noopener noreferrer">
+        <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 2.5l6.5 3.75v7.5L10 17.5l-6.5-3.75v-7.5z M3.5 6.25L10 10l6.5-3.75 M10 10v7.5"/></svg>Model</a>
+      <a class="pg-btn" href="https://huggingface.co/datasets/CabbageWyh/PaperGym-Data" target="_blank" rel="noopener noreferrer">
+        <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 5c0-1.4 2.7-2.5 6-2.5s6 1.1 6 2.5v10c0 1.4-2.7 2.5-6 2.5s-6-1.1-6-2.5z M4 5c0 1.4 2.7 2.5 6 2.5s6-1.1 6-2.5 M4 10c0 1.4 2.7 2.5 6 2.5s6-1.1 6-2.5"/></svg>Data</a>
     </div>
+
+    <figure class="pg-hero-art">
+      <img src="assets/hero.jpg?v=20261205g" alt="Watercolour: an open paper yields a Question card and a Rubric clipboard; a coach robot with a checklist guides a student robot writing a plan in a gym; the student then presents its plan to a grader robot who ticks the rubric." width="900" height="224">
+    </figure>
   </section>
 
-  <section class="section" id="highlights">
-    <div class="container">
-      <h2>Highlights</h2>
-      <p class="section-lead">
-        Existing rubric-based benchmarks suffer from contamination, evaluation bias, and limited domain
-        specialization. PaperGym addresses all three at their source.
-      </p>
-      <div class="highlights">
-        <div class="highlight-card">
-          <div class="highlight-number">3.7%</div>
-          <div class="highlight-text">Criterion leakage — roughly 3–9× lower than existing rubric-based benchmarks (12%–34%).</div>
-        </div>
-        <div class="highlight-card">
-          <div class="highlight-number">20,000</div>
-          <div class="highlight-text">Instances in PaperGym-20k across five domains, with held-out Innov / Design test sets.</div>
-        </div>
-        <div class="highlight-card">
-          <div class="highlight-number" style="font-size: 27px;">+5.6 / +5.0 / +4.8</div>
-          <div class="highlight-text">Average gains over base models for Qwen3-1.7B / 4B / 8B — beating SFT, either stage alone, and the reversed ordering.</div>
-        </div>
-        <div class="highlight-card">
-          <div class="highlight-number">73.48</div>
-          <div class="highlight-text">ResearchQA score with fine-tuned Qwen3-8B, surpassing the much larger Kimi K2.6 (73.19).</div>
-        </div>
-        <div class="highlight-card">
-          <div class="highlight-number">58.1%</div>
-          <div class="highlight-text">Win rate in three-way blind comparisons on ResearchPlanGen-ML, vs. 28.2% for a RubricHub-trained baseline.</div>
-        </div>
-      </div>
-    </div>
+  <!-- ============ IDEA ============ -->
+  <section class="pg-idea pg-wrap" id="idea">
+    <p class="pg-eyebrow">The idea</p>
+    <p class="pg-idea-text">A research plan has no verifiable answer, so reinforcement learning needs an <em>environment</em>: a task paired with a critic. <strong>PaperGym turns every paper into one.</strong> The question is drawn from what the paper wants, and the rubric that judges it from what the paper did.</p>
   </section>
 
-  <section class="section tint" id="method">
-    <div class="container">
-      <h2>Method · Data Generation</h2>
-      <p class="section-lead">
-        Each paper is decomposed into disjoint sections; questions and reference answers are synthesized from
-        <em>non-overlapping</em> sources — eliminating contamination at its origin.
-      </p>
-
-      <div class="figure-block wide">
-        <img src="images/framework.png" alt="Overview of the PaperGym framework: (a) data generation from arXiv papers into four stages; (b) two-stage policy training with rubric-based OPSD followed by rubric-as-rewards GRPO.">
-        <p class="caption">
-          <strong>The PaperGym framework.</strong> <strong>(a) Data Generation:</strong> arXiv papers are
-          parsed into four stages to synthesize questions and answers; rubrics are generated, merged, ranked,
-          and filtered. <strong>(b) Two-Stage Policy Training:</strong> rubric-based OPSD followed by
-          rubric-as-rewards GRPO.
-        </p>
-      </div>
-
-      <div class="content narrow method-steps">
-        <p>PaperGym operates in four stages:</p>
-        <ol>
-          <li>
-            <strong>Parse.</strong>
-            Each arXiv paper is decomposed into four stages — Research Goal, Background, Research Method, and
-            Experimental Design (excluding concrete numerical results) — via a <b>map-reduce</b> procedure
-            using Qwen3-235B-A22B.
-          </li>
-          <li>
-            <strong>Decouple.</strong>
-            The research question is synthesized from <b>Research Goal + Background</b>; the reference answer
-            from <b>Research Method + Experimental Design</b> — disjoint sections, so contamination is prevented
-            at the source.
-          </li>
-          <li>
-            <strong>Rubricify.</strong>
-            Specialized rubrics (R<sub>Q</sub> + R<sub>A</sub>) are merged, deduplicated, ranked, and filtered
-            to the top <var>n</var> = 10 criteria per instance, covering both <b>methodological innovation</b>
-            and <b>experimental design</b>; a validated <b>general rubric</b> is applied uniformly.
-          </li>
-          <li>
-            <strong>Output.</strong>
-            The resulting <b>PaperGym-20k</b> dataset (20,000 instances) and the held-out
-            <b>PaperGym-Innov</b> / <b>PaperGym-Design</b> test sets.
-          </li>
-        </ol>
-      </div>
+  <!-- ============ METHOD FIGURE ============ -->
+  <section class="pg-sec pg-wrap" id="method" aria-labelledby="pg-method-h">
+    <div class="pg-sec-head">
+      <p class="pg-eyebrow">Method</p>
+      <h2 id="pg-method-h">From one paper to a trained planner</h2>
+      <p class="pg-lead">Six steps on one real PaperGym-20k instance, built from <a href="https://arxiv.org/abs/2503.00034" target="_blank" rel="noopener noreferrer">arXiv 2503.00034</a>. Its question, reference answer and rubrics come straight from the released data. The rollouts and grades in steps 4 and 5 are made-up examples to show how training works.</p>
     </div>
-  </section>
 
-  <section class="section" id="training">
-    <div class="container">
-      <h2>Rubric-Centered Training</h2>
-      <p class="section-lead">
-        Both training stages are supervised by the same rubrics and together form a
-        <strong>rubric-centered</strong> paradigm: OPSD warms up with dense token-level guidance, then
-        GRPO explores toward high-reward regions using the rubrics as rewards.
-      </p>
-
-      <div class="stages">
-        <div class="stage">
-          <span class="stag">Stage 1 · Warm-up</span>
-          <h3>Rubric-Conditioned OPSD</h3>
-          <p>
-            A rubric-conditioned teacher guides the unconditioned student on on-policy rollouts; the student
-            matches the teacher by minimizing token-level KL divergence:
-          </p>
-          <div class="eq">ℒ<sub>OPSD</sub> = 𝔼 Σ<sub>n</sub> KL( π<sub>θ</sub>(· | x, ℛ, ŷ<sub>&lt;n</sub>) ∥ π<sub>θ</sub>(· | x, ŷ<sub>&lt;n</sub>) )</div>
-          <p class="eq-note">
-            The rubric keeps a broader set of valid continuations than answer-conditioned distillation,
-            aligned with the stage-2 reward.
-          </p>
+    <div class="pg-fig" id="pg-fig">
+      <div class="pg-fig-bar">
+        <div class="pg-fig-tabs" role="tablist" aria-label="Method steps">
+          <button class="pg-ftab" role="tab" data-p="0"><span class="pg-ftab-n">1</span><span class="pg-ftab-t">Parse</span><i></i></button>
+          <button class="pg-ftab" role="tab" data-p="1"><span class="pg-ftab-n">2</span><span class="pg-ftab-t">Separate</span><i></i></button>
+          <button class="pg-ftab" role="tab" data-p="2"><span class="pg-ftab-n">3</span><span class="pg-ftab-t">Rubric</span><i></i></button>
+          <button class="pg-ftab" role="tab" data-p="3"><span class="pg-ftab-n">4</span><span class="pg-ftab-t">OPSD</span><i></i></button>
+          <button class="pg-ftab" role="tab" data-p="4"><span class="pg-ftab-n">5</span><span class="pg-ftab-t">GRPO</span><i></i></button>
+          <button class="pg-ftab" role="tab" data-p="5"><span class="pg-ftab-n">6</span><span class="pg-ftab-t">Result</span><i></i></button>
         </div>
-
-        <div class="stage">
-          <span class="stag">Stage 2 · Explore</span>
-          <h3>GRPO with Rubric-as-Rewards</h3>
-          <p>
-            A frozen copy of the base model self-grades each candidate response criterion by criterion; the
-            reward combines the specialized and general rubric scores as:
-          </p>
-          <div class="eq"><var>r<sub>i</sub></var> = <var>α</var> · <var>r<sub>i,spec</sub></var> + (1 − <var>α</var>) · <var>r<sub>i,gen</sub></var> &nbsp;&nbsp;·&nbsp;&nbsp; <var>α</var> = 0.7</div>
-          <p class="eq-note">
-            Setting α = 0.7 emphasizes task-specific scientific fit while keeping pressure on general proposal
-            quality; GRPO then optimizes the policy.
-          </p>
-        </div>
+        <button class="pg-fplay" id="pg-fplay" type="button" aria-label="Pause animation"><svg viewBox="0 0 16 16" aria-hidden="true"><path class="pg-i-pause" d="M4.5 3h2.4v10H4.5z M9.1 3h2.4v10H9.1z"/><path class="pg-i-play" d="M5 3l8 5-8 5z"/></svg></button>
       </div>
 
-      <p class="impl">
-        <b>Implementation.</b> Qwen3 models at the 1.7B / 4B / 8B scales (bf16). OPSD fine-tunes with LoRA
-        (r = 64, α = 128) at a learning rate of 5×10⁻⁶ and batch size 8; GRPO uses verl with 8 responses per
-        prompt via vLLM, a KL penalty of 0.01, and a learning rate of 1×10⁻⁶. The 4B and 8B models serve as
-        their own rubric verifiers, while the 1.7B model is scored by the 4B model.
-      </p>
-    </div>
-  </section>
+      <div class="pg-fig-stage">
 
-  <section class="section tint" id="dataset">
-    <div class="container">
-      <h2>Dataset</h2>
-      <div class="content">
-        <p>
-          PaperGym-20k is built from publicly available arXiv papers (plain-text LaTeX, cleaner than rendered
-          PDFs) — ~10,000 computer-science papers from January 2015 to December 2025. Each paper is decomposed
-          into <b>four stages</b> — Research Goal, Background, Research Method, and Experimental Design (excluding
-          concrete numerical results) — via a <b>map-reduce</b> procedure using Qwen3-235B-A22B.
-        </p>
-        <p>
-          This decomposition is what makes the benchmark low-leakage: the question is synthesized from the
-          <b>Research Goal + Background</b>, and the reference answer from the <b>Research Method + Experimental
-          Design</b> — <b>disjoint sections</b>, so contamination is prevented at its source.
-        </p>
-      </div>
-
-      <div class="figure-block">
-        <img src="images/data_analysis.png" alt="Preliminary analysis of PaperGym-20k: domain category breakdown, scorer self-consistency, and pairwise inter-model agreement.">
-        <p class="caption">
-          <strong>Preliminary analysis.</strong> <strong>Left:</strong> category breakdown of PaperGym-20k
-          across domains. <strong>Middle:</strong> mean score vs. across-round range for four scoring models
-          over five independent runs. <strong>Right:</strong> pairwise inter-model agreement on binary rubric
-          verdicts.
-        </p>
-      </div>
-
-      <div class="info-box">
-        <b>Held-out test sets.</b> <b>PaperGym-Innov</b> scores along the <em>innovation</em> dimension (question
-        from Research Goal + Background, reference from Research Method); <b>PaperGym-Design</b> scores along the
-        <em>design</em> dimension (question adds Research Method, reference from Experimental Design). Both sample
-        400 papers per domain (cs, econ, physics) released after January 2026, two instances each. Rubric criteria
-        split <b>63.8% Method</b> / <b>36.2% Experiment</b>; four scoring models are highly self-consistent across
-        runs, with the small Qwen3-8B reaching ~80% agreement with Kimi K2.6.
-      </div>
-
-      <h2 style="margin-top:44px">Data Leakage</h2>
-      <p class="section-lead">
-        An LLM judge checks whether each rubric criterion is directly inferable from the question alone. The
-        four-stage decomposition keeps leakage at only <strong>3.7%</strong> — roughly a
-        <strong>3–9× reduction</strong> over existing benchmarks.
-      </p>
-      <div class="table-card narrow">
-        <table class="data">
-          <thead><tr><th style="text-align:left">Dataset</th><th>Leakage Rate</th></tr></thead>
-          <tbody>
-            <tr class="pipeline"><td>PaperGym-20k</td><td class="best">3.73%</td></tr>
-            <tr><td>PaperGym-Innov</td><td>4.71%</td></tr>
-            <tr><td>PaperGym-Design</td><td>4.97%</td></tr>
-            <tr><td>HealthBench</td><td>11.90%</td></tr>
-            <tr><td>RubricHub Science</td><td>17.39%</td></tr>
-            <tr><td>ResearchQA</td><td>19.22%</td></tr>
-            <tr><td>ResearchPlanGen-ML</td><td>31.29%</td></tr>
-            <tr><td>ResearchPlanGen-ArXiv</td><td>34.10%</td></tr>
-          </tbody>
-        </table>
-      </div>
-      <p class="table-note"><b>Table 2.</b> Data-leakage comparison. PaperGym maintains the lowest leakage rate among open-source alternatives.</p>
-    </div>
-  </section>
-
-  <section class="section" id="results">
-    <div class="container">
-      <h2>Main Results</h2>
-      <p class="section-lead">
-        OPSD + GRPO achieves the best score on every test set at every scale — improving the average by
-        <b>+5.6 / +5.0 / +4.8</b> over the base models on Qwen3-1.7B / 4B / 8B — and the fine-tuned
-        <b>Qwen3-8B surpasses Kimi K2.6 on ResearchQA</b> (73.48 vs. 73.19).
-      </p>
-
-      <div class="figure-block">
-        <img src="images/table.png" alt="Main results across model scales and training strategies">
-        <p class="caption">
-          <strong>Table 1.</strong> Main results across model scales and training strategies on RubricHub Science,
-          ResearchPlanGen-ML, ResearchQA, and the in-domain PaperGym-Innov / PaperGym-Design test sets.
-          Best result per column within each section is highlighted; shaded rows are the full OPSD + GRPO pipeline.
-          All Qwen3 base models are evaluated in thinking mode.
-        </p>
-      </div>
-
-      <h2 style="margin-top:52px">Win-Rate Evaluation</h2>
-      <p class="section-lead">
-        On ResearchPlanGen-ML — independent of all training data — a judge compares three models sharing the same
-        training regimen: trained on <strong>PaperGym-20k</strong>, trained on <strong>RubricHub Science</strong>,
-        and the <strong>untrained base</strong>. The PaperGym-trained model wins <strong>58.1% of Overall Score</strong>
-        comparisons (vs. 28.2% for RubricHub-trained and 13.7% for the base model).
-      </p>
-
-      <div class="carousel-block">
-        <div class="analysis-carousel" data-carousel tabindex="0" aria-label="Win-rate results by criterion">
-          <button class="carousel-control carousel-control-prev" type="button" data-carousel-prev aria-label="Previous criterion" title="Previous criterion"><span aria-hidden="true">&#8249;</span></button>
-          <div class="carousel-viewport">
-            <div class="carousel-track">
-              <article class="carousel-slide is-active" data-carousel-slide>
-                <img src="images/overall.png" alt="Win rate: overall score">
-                <p class="caption"><strong>Overall Score.</strong> Overall scientific quality and practical usefulness as a research blueprint.</p>
-              </article>
-              <article class="carousel-slide" data-carousel-slide>
-                <img src="images/goal_alignment.png" alt="Win rate: goal alignment">
-                <p class="caption"><strong>Goal Alignment.</strong> Understanding and addressing the core research goal, including identifying key challenges and formulating relevant hypotheses.</p>
-              </article>
-              <article class="carousel-slide" data-carousel-slide>
-                <img src="images/novel_insight.png" alt="Win rate: novel insight">
-                <p class="caption"><strong>Novel Insight.</strong> Originality and research insight, including novel hypotheses, perspectives, or methodologies connected to the research goal.</p>
-              </article>
-              <article class="carousel-slide" data-carousel-slide>
-                <img src="images/scientific_soundness.png" alt="Win rate: scientific soundness">
-                <p class="caption"><strong>Scientific Soundness.</strong> Scientific rigor and coherence, from hypothesis to methodology to evidence, with consideration of baselines, controls, and validation.</p>
-              </article>
-              <article class="carousel-slide" data-carousel-slide>
-                <img src="images/execution_quality.png" alt="Win rate: execution quality">
-                <p class="caption"><strong>Execution Quality.</strong> Clarity, feasibility, and implementation structure, balancing ambition with practicality.</p>
-              </article>
-              <article class="carousel-slide" data-carousel-slide>
-                <img src="images/expected_impact.png" alt="Win rate: expected impact">
-                <p class="caption"><strong>Expected Impact.</strong> Likelihood of generating meaningful and interpretable research outcomes that advance understanding or provide methodological contributions.</p>
-              </article>
+        <!-- ---------- Phase 1: Parse ---------- -->
+        <div class="pg-ph" data-p="0" role="tabpanel">
+          <div class="pg-ph-head">
+            <h3>Parse the paper into four stages</h3>
+            <span class="pg-tag pg-tag-real">real instance</span>
+          </div>
+          <div class="pg-p1">
+            <div class="pg-src pg-card" data-s="0">
+              <div class="pg-src-id">arXiv 2503.00034 · cs.LG</div>
+              <div class="pg-src-title">MergeIT: From Selection to Merging for Efficient Instruction Tuning</div>
+              <div class="pg-src-tex">
+                <div class="pg-tex" data-s="1" style="--i:0"><code>\section{Introduction}</code><span class="pg-dots"><b class="pg-d-goal"></b><b class="pg-d-bg"></b></span></div>
+                <div class="pg-tex" data-s="1" style="--i:1"><code>\section{Related Work}</code><span class="pg-dots"><b class="pg-d-bg"></b></span></div>
+                <div class="pg-tex" data-s="1" style="--i:2"><code>\section{Method}</code><span class="pg-dots"><b class="pg-d-meth"></b></span></div>
+                <div class="pg-tex" data-s="1" style="--i:3"><code>\section{Experiments}</code><span class="pg-dots"><b class="pg-d-exp"></b><b class="pg-d-meth"></b></span></div>
+                <div class="pg-tex" data-s="1" style="--i:4"><code>\section{Conclusion}</code><span class="pg-dots"><b class="pg-d-goal"></b></span></div>
+              </div>
+              <p class="pg-src-note">LaTeX source, schematic section list. <b>Map:</b> Qwen3-235B-A22B extracts stage content from each section.</p>
+            </div>
+            <div class="pg-stages">
+              <p class="pg-mini-h" data-s="2"><b>Reduce:</b> merge the extractions for each stage</p>
+              <div class="pg-stg pg-stg-q" data-s="2" style="--i:0"><span class="pg-stg-l"><b class="pg-d-goal"></b>Research goal</span><p>“optimizing training data quality and diversity while maintaining computational feasibility”</p></div>
+              <div class="pg-stg pg-stg-q" data-s="2" style="--i:1"><span class="pg-stg-l"><b class="pg-d-bg"></b>Background</span><p>“existing data-centric approaches, relying on LLM-based scoring, clustering, or filtering, struggle to balance redundancy reduction with retention of nuanced task variations”</p></div>
+              <div class="pg-stg pg-stg-a" data-s="3" style="--i:0"><span class="pg-stg-l"><b class="pg-d-meth"></b>Research method</span><p>topic-aware filtering (K-means + facility location) → LLM-based merging of similar pairs (cosine threshold τ) under a quality-preservation constraint → perplexity / Deita filtering</p></div>
+              <div class="pg-stg pg-stg-a" data-s="3" style="--i:1"><span class="pg-stg-l"><b class="pg-d-exp"></b>Experiment design</span><p>baselines Alpaca-52k, SuperFiltering, LIMA · LoRA in LLaMA-Factory · MT-Bench, AlpacaEval, Open LLM Leaderboard tasks · ablation with / without merging <em class="pg-nonum">numeric results excluded</em></p></div>
             </div>
           </div>
-          <button class="carousel-control carousel-control-next" type="button" data-carousel-next aria-label="Next criterion" title="Next criterion"><span aria-hidden="true">&#8250;</span></button>
+          <p class="pg-ph-cap">Quoted text is taken from this instance's released question and reference answer; the intermediate four-stage summaries themselves are not part of the release.</p>
         </div>
 
-        <div class="carousel-dots" role="tablist" aria-label="Win-rate criteria">
-          <button class="carousel-dot is-active" type="button" data-carousel-dot aria-label="Show overall score" aria-current="true"></button>
-          <button class="carousel-dot" type="button" data-carousel-dot aria-label="Show goal alignment" aria-current="false"></button>
-          <button class="carousel-dot" type="button" data-carousel-dot aria-label="Show novel insight" aria-current="false"></button>
-          <button class="carousel-dot" type="button" data-carousel-dot aria-label="Show scientific soundness" aria-current="false"></button>
-          <button class="carousel-dot" type="button" data-carousel-dot aria-label="Show execution quality" aria-current="false"></button>
-          <button class="carousel-dot" type="button" data-carousel-dot aria-label="Show expected impact" aria-current="false"></button>
+        <!-- ---------- Phase 2: Separate ---------- -->
+        <div class="pg-ph" data-p="1" role="tabpanel">
+          <div class="pg-ph-head">
+            <h3>Question and answer come from disjoint sections</h3>
+            <span class="pg-tag pg-tag-real">real instance</span>
+          </div>
+          <div class="pg-p2">
+            <div class="pg-qa pg-qa-q pg-card" data-s="0">
+              <div class="pg-qa-src"><b class="pg-d-goal"></b>Research goal <span>+</span> <b class="pg-d-bg"></b>Background <span class="pg-arrow">→</span> <strong>Question</strong></div>
+              <p class="pg-qa-text">Instruction tuning of large language models (LLMs) in natural language processing faces critical challenges in optimizing training data quality and diversity while maintaining computational feasibility, as existing data-centric approaches—relying on LLM-based scoring, clustering, or filtering—struggle to balance redundancy reduction with retention of nuanced task variations, incur high costs when scaling to massive datasets, and fail to address inherent biases or distributional gaps in curated data, necessitating novel strategies that dynamically integrate quality assessment, diversity preservation, and efficient synthesis without over-reliance on rigid thresholds or resource-intensive evaluation frameworks.</p>
+            </div>
+            <div class="pg-wall" data-s="1" aria-hidden="true"><span>no shared source</span></div>
+            <div class="pg-qa pg-qa-a pg-card" data-s="1">
+              <div class="pg-qa-src"><b class="pg-d-meth"></b>Research method <span>+</span> <b class="pg-d-exp"></b>Experiment design <span class="pg-arrow">→</span> <strong>Reference answer</strong></div>
+              <p class="pg-qa-text">MergeIT proposes a two-stage framework for instruction tuning that prioritizes both data quality and diversity through synthesis-driven optimization. The method first employs topic-aware filtering by clustering the training dataset into semantically coherent groups using K-means … The second stage utilizes an LLM-based merging strategy, where pairs of instructions within clusters are identified as semantically similar via a cosine similarity threshold (τ) … The experimental design validates MergeIT’s efficacy against conventional filtering baselines (e.g., Alpaca-52k, SuperFiltering, LIMA) …</p>
+            </div>
+          </div>
+          <div class="pg-leak" data-s="2">
+            <div class="pg-leak-h">Criterion leakage: the share of rubric criteria a judge can infer <em>from the question alone</em></div>
+            <div class="pg-leak-row"><span class="pg-leak-l">PaperGym-20k</span><span class="pg-leak-track"><i class="pg-leak-pg" style="--w:3.73"></i></span><span class="pg-leak-v">3.7%</span></div>
+            <div class="pg-leak-row"><span class="pg-leak-l">Existing datasets</span><span class="pg-leak-track"><i class="pg-leak-ex" style="--a:11.90;--b:34.10"></i></span><span class="pg-leak-v">11.90–34.10%</span></div>
+          </div>
         </div>
 
-        <div class="legend">
-          <span><span class="sw y"></span>PaperGym-20k-trained</span>
-          <span><span class="sw t"></span>RubricHub-trained</span>
-          <span><span class="sw b"></span>Untrained base</span>
+        <!-- ---------- Phase 3: Rubric ---------- -->
+        <div class="pg-ph" data-p="2" role="tabpanel">
+          <div class="pg-ph-head">
+            <h3>Generate rubrics from both sides, then merge, rank, filter</h3>
+            <span class="pg-tag pg-tag-real">real instance</span>
+          </div>
+          <div class="pg-p3">
+            <div class="pg-rcol pg-card" data-s="0">
+              <div class="pg-rcol-h"><b>R<sub>Q</sub></b> from the question alone</div>
+              <ol class="pg-rl" id="pg-rq"></ol>
+            </div>
+            <div class="pg-rcol pg-card" data-s="1">
+              <div class="pg-rcol-h"><b>R<sub>A</sub></b> from question + reference answer</div>
+              <ol class="pg-rl" id="pg-ra"></ol>
+            </div>
+            <div class="pg-rcol pg-rcol-final pg-card" data-s="3">
+              <div class="pg-rcol-h"><b>Final rubric</b> top 10 by importance</div>
+              <ol class="pg-rl" id="pg-rf"></ol>
+            </div>
+          </div>
+          <div class="pg-p3-steps">
+            <span class="pg-chip" data-s="2"><b>Merge &amp; deduplicate</b> 20 → 17 unique (3 overlapping R<sub>Q</sub> criteria dropped)</span>
+            <span class="pg-chip" data-s="3"><b>Rank against the reference answer &amp; keep top 10</b> 5 innovation + 5 design</span>
+          </div>
+          <p class="pg-ph-cap">Criteria are shortened here; hover a row for its full text. The rubrics are generated by DeepSeek-V4-Flash. In this instance all ten survivors are answer-grounded, so the final rubric rests on the method and experiments. Innovation/design tags are our grouping.</p>
+        </div>
+
+        <!-- ---------- Phase 4: OPSD ---------- -->
+        <div class="pg-ph" data-p="3" role="tabpanel">
+          <div class="pg-ph-head">
+            <h3>Stage 1 · OPSD: the rubric as privileged context</h3>
+            <span class="pg-tag pg-tag-ill">illustrative rollout</span>
+          </div>
+          <div class="pg-p4">
+            <div class="pg-who pg-card pg-who-stu" data-s="0">
+              <div class="pg-who-h"><span class="pg-bot"></span>Self-student <em>π<sub>θ</sub>(· | x)</em></div>
+              <div class="pg-who-sees">sees: <span class="pg-pill">question x</span></div>
+              <div class="pg-roll" id="pg-roll" aria-label="Student rollout"></div>
+            </div>
+            <div class="pg-who pg-card pg-who-tea" data-s="1">
+              <div class="pg-who-h"><span class="pg-bot"></span>Self-teacher <em>π<sub>θ</sub>(· | x, R)</em></div>
+              <div class="pg-who-sees">sees: <span class="pg-pill">question x</span> <span class="pg-pill pg-pill-r">rubric R (privileged)</span></div>
+              <p class="pg-who-note">Same weights, scoring the <b>student's own prefix</b> ŷ<sub>&lt;n</sub>, under stop-gradient.</p>
+            </div>
+          </div>
+          <div class="pg-dist" data-s="2">
+            <div class="pg-dist-h">Next token after “<span id="pg-prefix"></span>”</div>
+            <div class="pg-dist-grid" id="pg-dist"></div>
+          </div>
+          <div class="pg-loss" data-s="3">
+            <span class="pg-eq">ℒ<sub>OPSD</sub> = 𝔼 [ <sup>1</sup>⁄<sub>|ŷ|</sub> Σ<sub>n</sub> JSD<sub>β</sub>( sg(π<sub>θ</sub>(· | x, R, ŷ<sub>&lt;n</sub>)) ‖ π<sub>θ</sub>(· | x, ŷ<sub>&lt;n</sub>) ) ]</span>
+            <span class="pg-loss-n">The loss is token-level and dense. Only the student is updated. A rubric lists principles rather than one solution, so many valid plans still fit.</span>
+          </div>
+        </div>
+
+        <!-- ---------- Phase 5: GRPO ---------- -->
+        <div class="pg-ph" data-p="4" role="tabpanel">
+          <div class="pg-ph-head">
+            <h3>Stage 2 · GRPO: the rubric as reward</h3>
+            <span class="pg-tag pg-tag-ill">illustrative verdicts</span>
+          </div>
+          <div class="pg-p5">
+            <div class="pg-p5-left">
+              <div class="pg-g-h" data-s="0">Student samples a group of plans <em>(4 shown; G = 8 in training)</em></div>
+              <div class="pg-g-rows" id="pg-grows"></div>
+              <p class="pg-g-key" data-s="1">Each row: <span class="pg-cell pg-y">✓</span><span class="pg-cell pg-n">✗</span> for the 10 instance-specific criteria, then the 7 general criteria (smaller cells). Score = met / total.</p>
+            </div>
+            <div class="pg-grader pg-card" data-s="1">
+              <div class="pg-who-h"><span class="pg-bot pg-bot-g"></span>Self-grader</div>
+              <p>A frozen copy of the base model. It sees the question, the reference answer and the rubric, and gives a <b>strict 0/1 verdict per criterion</b>. For 1.7B, the 4B model grades.</p>
+              <div class="pg-gr-eq">r = 0.7·r<sub>spec</sub> + 0.3·r<sub>gen</sub></div>
+              <p class="pg-gr-small">r<sub>spec</sub>: mean over the 10 instance criteria · r<sub>gen</sub>: mean over 7 general criteria</p>
+            </div>
+          </div>
+          <div class="pg-upd" data-s="4">Advantage A<sub>i</sub> = (r<sub>i</sub> − mean) / std within the group → clipped policy-gradient update with a KL penalty to the reference policy.</div>
+        </div>
+
+        <!-- ---------- Phase 6: Result ---------- -->
+        <div class="pg-ph" data-p="5" role="tabpanel">
+          <div class="pg-ph-head">
+            <h3>Result: five-benchmark average, base vs. OPSD → GRPO</h3>
+            <span class="pg-tag pg-tag-real">Table 1</span>
+          </div>
+          <div class="pg-p6" id="pg-p6"></div>
+          <p class="pg-p6-note" data-s="2">Benchmarks: RubricHub Science, ResearchPlanGen-ML, ResearchQA, PaperGym-Innov and PaperGym-Design. The two-stage schedule beats SFT, either stage alone and the reverse ordering (GRPO → OPSD) at every scale.</p>
+        </div>
+
+      </div>
+      <p class="pg-fig-cap" id="pg-fig-cap"></p>
+    </div>
+
+    <details class="pg-details">
+      <summary>Paper figure: framework overview</summary>
+      <img src="images/framework.png" alt="Figure 1 of the paper: (a) data generation, where arXiv papers are parsed into four stages to synthesize questions and answers and rubrics are generated, merged, ranked and filtered; (b) two-stage policy training, with rubric-based OPSD followed by rubric-as-rewards GRPO." width="960" height="491" loading="lazy">
+      <p class="pg-note">Figure 1 of the paper. (a) Data generation; (b) two-stage policy training.</p>
+    </details>
+  </section>
+
+  <!-- ============ HIGHLIGHTS ============ -->
+  <section class="pg-hl pg-wrap" aria-label="Highlights">
+    <div class="pg-hl-item"><span class="pg-hl-n">3.7%</span><span class="pg-hl-t">criterion leakage, roughly 3–9× lower than existing rubric datasets (12–34%)</span></div>
+    <div class="pg-hl-item"><span class="pg-hl-n">20,000</span><span class="pg-hl-t">instances in PaperGym-20k, plus held-out PaperGym-Innov / -Design</span></div>
+    <div class="pg-hl-item"><span class="pg-hl-n pg-hl-n-sm">+5.6 / +5.0 / +4.8</span><span class="pg-hl-t">five-benchmark average gains for Qwen3-1.7B / 4B / 8B</span></div>
+    <div class="pg-hl-item"><span class="pg-hl-n">73.48</span><span class="pg-hl-t">on ResearchQA with trained Qwen3-8B, above the far larger Kimi K2.6 (73.19)</span></div>
+    <div class="pg-hl-item"><span class="pg-hl-n">58.1%</span><span class="pg-hl-t">three-way win rate on ResearchPlanGen-ML vs. 28.2% for RubricHub-trained</span></div>
+  </section>
+
+  <!-- ============ RESULTS ============ -->
+  <section class="pg-sec pg-wrap" id="results" aria-labelledby="pg-res-h">
+    <div class="pg-sec-head">
+      <p class="pg-eyebrow">Results</p>
+      <h2 id="pg-res-h">Main results</h2>
+      <p class="pg-lead">Rubric coverage scores (judge: DeepSeek-V4-Flash) on three external and two in-domain benchmarks. Training uses the CS subset of PaperGym-20k (about 10k instances). Subscripts show the change from the base model, and the best score in each column is in bold.</p>
+    </div>
+
+    <div class="pg-tbl-ctl" role="tablist" aria-label="Model group">
+      <button class="pg-seg" data-g="q17" role="tab">Qwen3-1.7B</button>
+      <button class="pg-seg" data-g="q4" role="tab">Qwen3-4B</button>
+      <button class="pg-seg" data-g="q8" role="tab">Qwen3-8B</button>
+      <button class="pg-seg" data-g="ref" role="tab">Reference models</button>
+    </div>
+    <div class="pg-tbl-wrap">
+      <table class="pg-tbl" id="pg-tbl">
+        <thead>
+          <tr><th class="pg-tbl-name">Model</th><th>RubricHub<br>Science</th><th>ResearchPlan<br>Gen-ML</th><th>ResearchQA</th><th>PaperGym<br>Innov</th><th>PaperGym<br>Design</th><th>Avg</th></tr>
+        </thead>
+        <tbody></tbody>
+      </table>
+    </div>
+    <p class="pg-note">From Table 1 of the paper; the GRPO → OPSD row is from Table 7 (same data and hyper-parameters, stages swapped), shown without subscripts. All Qwen3 models run in thinking mode. <a href="images/table.png" target="_blank" rel="noopener">Original table image</a>.</p>
+
+    <div class="pg-two">
+      <div class="pg-block">
+        <h3 class="pg-h3">Criterion leakage</h3>
+        <p class="pg-block-lead">DeepSeek-V4-Flash sees the question and each criterion, and judges whether that criterion can be inferred from the question alone. Lower is better.</p>
+        <div class="pg-bars" id="pg-leakbars" role="img" aria-label="Criterion leakage: PaperGym-20k 3.73%, PaperGym-Innov 4.71%, PaperGym-Design 4.97%, HealthBench 11.90%, RubricHub Science 17.39%, ResearchQA 19.22%, ResearchPlanGen-ML 31.29%, ResearchPlanGen-ArXiv 34.10%"></div>
+      </div>
+      <div class="pg-block">
+        <h3 class="pg-h3">Three-way win rate</h3>
+        <p class="pg-block-lead">ResearchPlanGen-ML, 685 questions, judged by three LLMs with majority voting. All three models start from Qwen3-1.7B and only the training data differs (200 OPSD steps each).</p>
+        <div class="pg-wr-legend">
+          <span><i class="pg-sw pg-sw-y"></i>trained on PaperGym-20k</span>
+          <span><i class="pg-sw pg-sw-t"></i>trained on RubricHub Science</span>
+          <span><i class="pg-sw pg-sw-b"></i>untrained base</span>
+        </div>
+        <div class="pg-wr">
+          <div class="pg-wr-row pg-wr-main"><span class="pg-wr-l">Overall score</span><img src="images/overall.png" alt="Overall score win rate: PaperGym-trained 58.1%, RubricHub-trained 28.2%, base 13.7%" width="440" height="58" loading="lazy"></div>
+          <div class="pg-wr-row"><span class="pg-wr-l">Goal alignment</span><img src="images/goal_alignment.png" alt="Win rate on goal alignment" width="440" height="58" loading="lazy"></div>
+          <div class="pg-wr-row"><span class="pg-wr-l">Novel insight</span><img src="images/novel_insight.png" alt="Win rate on novel insight" width="440" height="58" loading="lazy"></div>
+          <div class="pg-wr-row"><span class="pg-wr-l">Scientific soundness</span><img src="images/scientific_soundness.png" alt="Win rate on scientific soundness" width="440" height="58" loading="lazy"></div>
+          <div class="pg-wr-row"><span class="pg-wr-l">Execution quality</span><img src="images/execution_quality.png" alt="Win rate on execution quality" width="440" height="58" loading="lazy"></div>
+          <div class="pg-wr-row"><span class="pg-wr-l">Expected impact</span><img src="images/expected_impact.png" alt="Win rate on expected impact" width="440" height="58" loading="lazy"></div>
         </div>
       </div>
+    </div>
 
+    <div class="pg-block pg-block-wide">
+      <h3 class="pg-h3">The corpus and its scorers</h3>
+      <p class="pg-block-lead">Left: domain breakdown of PaperGym-20k. Middle: mean score against cross-round variance for four scoring models over five runs. Right: pairwise agreement on binary verdicts. Of the specialized criteria, 63.8% target the method and 36.2% the experiments.</p>
+      <img class="pg-fig-img" src="images/data_analysis.png" alt="Figure 2 of the paper: a sunburst of PaperGym-20k domains (CS 48.3%, Physics 25.5%, Econ 21.2%, Others 5.1%); a scatter of mean score vs cross-round variance for Kimi-K2.6, DeepSeek, Qwen3-VL-32B and Qwen3-8B; a pairwise agreement heatmap." width="900" height="358" loading="lazy">
     </div>
   </section>
 
-  <section class="section tint" id="bibtex">
-    <div class="container narrow">
-      <h2>BibTeX</h2>
-      <p class="section-lead" style="margin-bottom:26px">If you find PaperGym useful in your research, please consider citing:</p>
-      <div class="bib">
-        <button class="copy-btn" id="copyBtn" type="button">Copy</button>
-        <pre id="bibtex">@misc{wang2026papergymrubriccenteredevolutionresearchplan,
-      title={PaperGym: Rubric-Centered Evolution for Research-Plan Generation},
-      author={Yuhan Wang and Zhengxi Lu and Yuchen Yan and Kaitao Song and Wenqi Zhang and Weiming Lu and Jun Xiao and Yueting Zhuang and Yongliang Shen},
-      year={2026},
-      eprint={2608.31119},
-      archivePrefix={arXiv},
-      primaryClass={cs.CL},
-      url={https://arxiv.org/abs/2608.31119},
+  <!-- ============ QUICK START ============ -->
+  <section class="pg-sec pg-wrap" id="start" aria-labelledby="pg-start-h">
+    <div class="pg-sec-head">
+      <p class="pg-eyebrow">Quick start</p>
+      <h2 id="pg-start-h">Run the pipeline</h2>
+      <p class="pg-lead">Model, dataset and API paths in the launch scripts are placeholders, so set them for your environment first. Scoring APIs are configured through <code>.env</code> (see <code>.env.example</code>).</p>
+    </div>
+    <div class="pg-qs">
+      <div class="pg-qs-step"><span class="pg-qs-n">1</span><div><h4>Build data from arXiv papers <em>(optional)</em></h4><pre><code>python data_generation/get_paper.py
+python data_generation/problem_generation/solve_dataset.py</code></pre></div></div>
+      <div class="pg-qs-step"><span class="pg-qs-n">2</span><div><h4>Stage 1: rubric-conditioned OPSD</h4><pre><code>bash opsd/scripts/run_opsd_8b.sh</code></pre></div></div>
+      <div class="pg-qs-step"><span class="pg-qs-n">3</span><div><h4>Stage 2: GRPO with rubric-as-reward</h4><pre><code>bash grpo/scripts/grpo_1b_offline.sh</code></pre></div></div>
+      <div class="pg-qs-step"><span class="pg-qs-n">4</span><div><h4>Evaluate: generate, then score against rubrics</h4><pre><code>bash test/PaperGym/run_generate_innov.sh
+bash test/PaperGym/run_score.sh innov design</code></pre></div></div>
+    </div>
+    <p class="pg-note">Released: the <a href="https://huggingface.co/CabbageWyh/PaperGym-Model" target="_blank" rel="noopener noreferrer">OPSD / GRPO models</a>, and the <a href="https://huggingface.co/datasets/CabbageWyh/PaperGym-Data" target="_blank" rel="noopener noreferrer">PaperGym-20k corpus with the PaperGym-Innov / -Design test sets</a>. Built on verl, vLLM and TRL. See the <a href="https://github.com/ZJU-REAL/PaperGym" target="_blank" rel="noopener noreferrer">repository README</a> for the per-module details.</p>
+  </section>
+
+  <!-- ============ BIBTEX ============ -->
+  <section class="pg-sec pg-wrap" id="bibtex" aria-labelledby="pg-bib-h">
+    <div class="pg-sec-head">
+      <p class="pg-eyebrow">Cite</p>
+      <h2 id="pg-bib-h">BibTeX</h2>
+    </div>
+    <div class="pg-bib">
+      <button class="pg-copy" id="pg-copy" type="button">Copy</button>
+      <pre id="pg-bibtex">@article{wang2026papergym,
+  title   = {PaperGym: Rubric-Centered Evolution for Research-Plan Generation},
+  author  = {Wang, Yuhan and Lu, Zhengxi and Yan, Yuchen and Song, Kaitao and Zhang, Wenqi and Lu, Weiming and Xiao, Jun and Zhuang, Yueting and Shen, Yongliang},
+  journal = {arXiv preprint arXiv:2608.31119},
+  year    = {2026}
 }</pre>
-      </div>
     </div>
   </section>
 
 </main>
 
-<footer class="footer">
-  <div class="container center">
-    <div class="anchors">
-      <a href="#top">Top</a>
-      <a href="#abstract">Abstract</a>
-      <a href="#highlights">Highlights</a>
-      <a href="#method">Method</a>
-      <a href="#training">Training</a>
-      <a href="#dataset">Dataset</a>
-      <a href="#results">Results</a>
-      <a href="#bibtex">BibTeX</a>
-    </div>
-    <p>PaperGym · © 2026 · Built from the PaperGym paper · <a href="https://cabbagewyh.github.io/">Yuhan Wang's homepage</a></p>
+<footer class="pg-foot">
+  <div class="pg-wrap pg-foot-in">
+    <p><a class="pg-foot-lab" href="https://zjureal.com" target="_blank" rel="noopener noreferrer"><img src="assets/logo-mark.svg" alt="" width="20" height="20">REAL Lab</a> · Zhejiang University · Contact: <a href="mailto:syl@zju.edu.cn">Yongliang Shen</a></p>
+    <p class="pg-foot-small">PaperGym · arXiv 2608.31119 · <a href="https://github.com/ZJU-REAL/PaperGym">GitHub</a> · <a href="https://cabbagewyh.github.io/">Yuhan Wang's homepage</a></p>
   </div>
 </footer>
 
-<script>
-  (function () {
-    "use strict";
-
-    // ---- Copy BibTeX ----
-    var btn = document.getElementById('copyBtn');
-    var pre = document.getElementById('bibtex');
-    if (btn && pre) {
-      btn.addEventListener('click', function () {
-        navigator.clipboard.writeText(pre.textContent).then(function () {
-          btn.textContent = 'Copied';
-          setTimeout(function () { btn.textContent = 'Copy'; }, 1800);
-        });
-      });
-    }
-
-    // ---- Win-rate carousel ----
-    document.querySelectorAll("[data-carousel]").forEach(function (carousel) {
-      var section = carousel.parentElement;
-      var track = carousel.querySelector(".carousel-track");
-      var slides = Array.from(carousel.querySelectorAll("[data-carousel-slide]"));
-      var dots = Array.from(section.querySelectorAll("[data-carousel-dot]"));
-      var prev = carousel.querySelector("[data-carousel-prev]");
-      var next = carousel.querySelector("[data-carousel-next]");
-      var activeIndex = slides.findIndex(function (s) { return s.classList.contains("is-active"); });
-      if (!track || !slides.length || !prev || !next) return;
-      if (activeIndex < 0) activeIndex = 0;
-
-      function showSlide(i) {
-        activeIndex = (i + slides.length) % slides.length;
-        track.style.transform = "translateX(-" + (activeIndex * 100) + "%)";
-        slides.forEach(function (s, idx) {
-          var on = idx === activeIndex;
-          s.classList.toggle("is-active", on);
-          s.setAttribute("aria-hidden", String(!on));
-        });
-        dots.forEach(function (d, idx) {
-          var on = idx === activeIndex;
-          d.classList.toggle("is-active", on);
-          d.setAttribute("aria-current", String(on));
-        });
-      }
-      prev.addEventListener("click", function () { showSlide(activeIndex - 1); });
-      next.addEventListener("click", function () { showSlide(activeIndex + 1); });
-      dots.forEach(function (d, idx) { d.addEventListener("click", function () { showSlide(idx); }); });
-      carousel.addEventListener("keydown", function (e) {
-        if (e.key === "ArrowLeft") showSlide(activeIndex - 1);
-        if (e.key === "ArrowRight") showSlide(activeIndex + 1);
-      });
-      showSlide(activeIndex);
-    });
-
-    // ---- Reveal on scroll ----
-    var revealItems = Array.from(document.querySelectorAll(".section > .container"));
-    if (revealItems.length && "IntersectionObserver" in window) {
-      document.body.classList.add("reveal-ready");
-      var observer = new IntersectionObserver(function (entries) {
-        entries.forEach(function (entry) {
-          if (entry.isIntersecting) {
-            entry.target.classList.add("is-visible");
-            observer.unobserve(entry.target);
-          }
-        });
-      }, { rootMargin: "0px 0px -10% 0px", threshold: 0.08 });
-      revealItems.forEach(function (item) {
-        item.classList.add("reveal-item");
-        observer.observe(item);
-      });
-    }
-  })();
-</script>
-
+<script src="pg.js?v=20261205g"></script>
 </body>
 </html>

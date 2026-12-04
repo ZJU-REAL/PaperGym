@@ -1,16 +1,31 @@
-# PaperGym: Rubric-Centered Evolution for Research-Plan Generation
-
 <div align="center">
 
-[![Project Page](https://img.shields.io/badge/Project%20Page-PaperGym-blue)](https://zju-real.github.io/PaperGym)
-[![arXiv](https://img.shields.io/badge/arXiv-2608.31119-b31b1b)](https://arxiv.org/abs/2608.31119)
-[![Hugging Face Paper](https://img.shields.io/badge/HF%20Paper-2608.31119-yellow?logo=huggingface&logoColor=white)](https://huggingface.co/papers/2608.31119)
-[![Hugging Face Model](https://img.shields.io/badge/Model-PaperGym--Model-orange)](https://huggingface.co/CabbageWyh/PaperGym-Model)
-[![Hugging Face Dataset](https://img.shields.io/badge/Dataset-PaperGym--20k-green)](https://huggingface.co/datasets/CabbageWyh/PaperGym-Data)
+<h1>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="assets/title-dark.svg">
+    <img src="assets/title.svg" alt="PaperGym" width="320">
+  </picture>
+</h1>
 
-*Yuhan Wang · Zhengxi Lu · Yuchen Yan · Kaitao Song · Wenqi Zhang · Weiming Lu · Jun Xiao · Yueting Zhuang · Yongliang Shen*
+### Rubric-Centered Evolution for Research-Plan Generation
 
 </div>
+
+<p align="center">
+Yuhan Wang, Zhengxi Lu, Yuchen Yan, Kaitao Song, Wenqi Zhang, Weiming Lu, Jun Xiao, Yueting Zhuang, Yongliang Shen
+</p>
+
+<p align="center">
+  <a href="https://arxiv.org/abs/2608.31119"><img alt="arXiv" src="https://img.shields.io/badge/arXiv-2608.31119-b31b1b?style=flat-square"></a>
+  <a href="https://zjureal.com/PaperGym/"><img alt="Project Page" src="https://img.shields.io/badge/Project-Page-C9532C?style=flat-square"></a>
+  <a href="https://huggingface.co/papers/2608.31119"><img alt="Hugging Face Paper" src="https://img.shields.io/badge/🤗%20Paper-2608.31119-FFD21E?style=flat-square"></a>
+  <a href="https://huggingface.co/CabbageWyh/PaperGym-Model"><img alt="Hugging Face Model" src="https://img.shields.io/badge/🤗%20Model-PaperGym--Model-FFD21E?style=flat-square"></a>
+  <a href="https://huggingface.co/datasets/CabbageWyh/PaperGym-Data"><img alt="Hugging Face Dataset" src="https://img.shields.io/badge/🤗%20Dataset-PaperGym--20k-FFD21E?style=flat-square"></a>
+</p>
+
+<p align="center">
+  <img src="assets/hero.jpg" alt="PaperGym: a research paper is split into a Question card (from its goal and background) and a separate Rubric clipboard (from its method and experiments); a coach robot holding the rubric guides a student robot writing a research plan, then a referee robot scores the student's plan against the rubric" width="100%">
+</p>
 
 ## 🔥 Overview
 
@@ -53,7 +68,7 @@ PaperGym couples a **data-generation** pipeline that turns each paper into a low
 </p>
 
 
-See the [paper](https://arxiv.org/abs/2608.31119) ([Hugging Face Papers](https://huggingface.co/papers/2608.31119)) and the [project page](https://zju-real.github.io/PaperGym) for complete experiments, ablations, and analysis.
+See the [paper](https://arxiv.org/abs/2608.31119) ([Hugging Face Papers](https://huggingface.co/papers/2608.31119)) and the [project page](https://zjureal.com/PaperGym/) for complete experiments, ablations, and analysis.
 
 ## 🗂️ Repository Structure
 
